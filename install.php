@@ -482,7 +482,7 @@ else
     // we don't load user cache because since Piwigo 15.4.0 the calculation of user
     // cache requires $logger which is not instanciated
     $user = build_user(1, false);
-    log_user($user['id'], false);
+    log_user($user['id'], false, array('auth_origin' => 'install'));
     $_SESSION['connected_with'] = 'pwg_ui';
 
     $user['preferences']['show_whats_new_'.get_branch_from_version(PHPWG_VERSION)] = false;

@@ -33,6 +33,7 @@ function prepare_conf_upgrade()
   define('IMAGE_CATEGORY_TABLE', $prefixeTable.'image_category');
   define('IMAGES_TABLE', $prefixeTable.'images');
   define('SESSIONS_TABLE', $prefixeTable.'sessions');
+  define('LOGIN_ATTEMPTS_TABLE', $prefixeTable.'login_attempts');
   define('SITES_TABLE', $prefixeTable.'sites');
   define('USER_ACCESS_TABLE', $prefixeTable.'user_access');
   define('USER_GROUP_TABLE', $prefixeTable.'user_group');

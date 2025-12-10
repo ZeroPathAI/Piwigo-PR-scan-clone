@@ -64,7 +64,10 @@ if (isset($_POST['submit']))
     
     // log user and redirect
     $user_id = get_userid($_POST['login']);
-    log_user($user_id, false);
+    log_user($user_id, false, array(
+      'auth_origin' => 'register',
+      'username' => $_POST['login'],
+    ));
     redirect(make_index_url());
   }
 	$registration_post_key = get_ephemeral_key(2);

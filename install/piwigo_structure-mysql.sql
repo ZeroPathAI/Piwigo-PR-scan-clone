@@ -24,6 +24,30 @@ CREATE TABLE `piwigo_activity` (
 ) ENGINE=MyISAM;
 
 --
+-- Table structure for table `piwigo_login_attempts`
+--
+
+DROP TABLE IF EXISTS `piwigo_login_attempts`;
+CREATE TABLE `piwigo_login_attempts` (
+  `id` int(11) unsigned NOT NULL AUTO_INCREMENT,
+  `user_id` mediumint(8) unsigned DEFAULT NULL,
+  `username` varchar(255) NOT NULL,
+  `outcome` enum('success','failure') NOT NULL,
+  `ip_address` varchar(50) DEFAULT NULL,
+  `user_agent` varchar(255) DEFAULT NULL,
+  `connected_with` varchar(100) DEFAULT NULL,
+  `auth_origin` varchar(100) DEFAULT NULL,
+  `remember_me` tinyint(1) DEFAULT 0,
+  `failure_reason` varchar(255) DEFAULT NULL,
+  `session_idx` varchar(255) DEFAULT NULL,
+  `occurred_on` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `user_idx` (`user_id`),
+  KEY `outcome_idx` (`outcome`),
+  KEY `occurred_idx` (`occurred_on`)
+) ENGINE=MyISAM;
+
+--
 -- Table structure for table `piwigo_caddie`
 --
 

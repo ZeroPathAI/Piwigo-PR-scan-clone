@@ -62,6 +62,8 @@ if (!defined('IMAGES_TABLE'))
   define('IMAGES_TABLE', $prefixeTable.'images');
 if (!defined('SESSIONS_TABLE'))
   define('SESSIONS_TABLE', $prefixeTable.'sessions');
+if (!defined('LOGIN_ATTEMPTS_TABLE'))
+  define('LOGIN_ATTEMPTS_TABLE', $prefixeTable.'login_attempts');
 if (!defined('SITES_TABLE'))
   define('SITES_TABLE', $prefixeTable.'sites');
 if (!defined('USER_ACCESS_TABLE'))

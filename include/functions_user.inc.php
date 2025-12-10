@@ -1039,12 +1039,137 @@ WHERE '.$conf['user_fields']['id'].' = '.$user_id;
 }
 
 /**
+ * Records a login attempt in the dedicated audit table.
+ *
+ * @param string $username the identifier used during login
+ * @param int|null $user_id resolved user id when available
+ * @param string $outcome either "success" or "failure"
+ * @param bool $remember_me whether remember me was requested
+ * @param array $context optional metadata such as auth_origin, connected_with, failure_reason
+ */
+function record_login_attempt($username, $user_id, $outcome, $remember_me, $context=array())
+{
+  static $table_ready = null;
+
+  if (!defined('LOGIN_ATTEMPTS_TABLE'))
+  {
+    return;
+  }
+
+  if ($table_ready === null)
+  {
+    $table_ready = false;
+    $result = pwg_query('SHOW TABLES LIKE \''.pwg_db_real_escape_string(LOGIN_ATTEMPTS_TABLE).'\'');
+    if ($result)
+    {
+      $table_ready = pwg_db_num_rows($result) > 0;
+    }
+  }
+
+  if (!$table_ready)
+  {
+    return;
+  }
+
+  $username = substr(trim((string)$username), 0, 255);
+  if ($username === '')
+  {
+    $username = 'unknown';
+  }
+
+  $columns = array('username', 'outcome', 'remember_me');
+  $values = array(
+    '\''.pwg_db_real_escape_string($username).'\'',
+    '\''.('success' === $outcome ? 'success' : 'failure').'\'',
+    $remember_me ? 1 : 0,
+  );
+
+  if (!empty($user_id))
+  {
+    $columns[] = 'user_id';
+    $values[] = (int)$user_id;
+  }
+
+  $ip_address = isset($context['ip_address']) ? $context['ip_address'] : (isset($_SERVER['REMOTE_ADDR']) ? $_SERVER['REMOTE_ADDR'] : null);
+  if (!empty($ip_address))
+  {
+    $columns[] = 'ip_address';
+    $values[] = '\''.pwg_db_real_escape_string(substr($ip_address, 0, 50)).'\'';
+  }
+
+  $user_agent = isset($context['user_agent']) ? $context['user_agent'] : (isset($_SERVER['HTTP_USER_AGENT']) ? strip_tags($_SERVER['HTTP_USER_AGENT']) : null);
+  if (!empty($user_agent))
+  {
+    $columns[] = 'user_agent';
+    $values[] = '\''.pwg_db_real_escape_string(substr($user_agent, 0, 255)).'\'';
+  }
+
+  $connected_with = isset($context['connected_with']) ? $context['connected_with'] : (isset($_SESSION['connected_with']) ? $_SESSION['connected_with'] : null);
+  if (!empty($connected_with))
+  {
+    $columns[] = 'connected_with';
+    $values[] = '\''.pwg_db_real_escape_string(substr($connected_with, 0, 100)).'\'';
+  }
+
+  if (!empty($context['auth_origin']))
+  {
+    $columns[] = 'auth_origin';
+    $values[] = '\''.pwg_db_real_escape_string(substr($context['auth_origin'], 0, 100)).'\'';
+  }
+
+  if (!empty($context['failure_reason']))
+  {
+    $columns[] = 'failure_reason';
+    $values[] = '\''.pwg_db_real_escape_string(substr($context['failure_reason'], 0, 255)).'\'';
+  }
+
+  $session_idx = !empty($context['session_idx']) ? $context['session_idx'] : (session_id() !== '' ? session_id() : null);
+  if (!empty($session_idx))
+  {
+    $columns[] = 'session_idx';
+    $values[] = '\''.pwg_db_real_escape_string(substr($session_idx, 0, 255)).'\'';
+  }
+
+  pwg_query('INSERT INTO '.LOGIN_ATTEMPTS_TABLE.'
+  ('.implode(',', $columns).')
+  VALUES ('.implode(',', $values).')
+;');
+}
+
+/**
+ * Returns username for a given user identifier.
+ *
+ * @param int $user_id
+ * @return string
+ */
+function get_login_username($user_id)
+{
+  global $conf;
+
+  $query = '
+SELECT '.$conf['user_fields']['username'].' AS username
+  FROM '.USERS_TABLE.'
+  WHERE '.$conf['user_fields']['id'].' = '.(int)$user_id.'
+;';
+  $result = pwg_query($query);
+
+  if ($result and pwg_db_num_rows($result) > 0)
+  {
+    list($username) = pwg_db_fetch_row($result);
+    return stripslashes($username);
+  }
+
+  return 'user#'.$user_id;
+}
+
+/**
  * Performs all required actions for user login.
  *
  * @param int $user_id
  * @param bool $remember_me
+ * @param array $login_context
  */
-function log_user($user_id, $remember_me)
+function log_user($user_id, $remember_me, $login_context=array())
 {
   global $conf, $user;
 
@@ -1101,6 +1226,28 @@ function log_user($user_id, $remember_me)
   }
   $_SESSION['pwg_uid'] = (int)$user_id;
 
+  if (!isset($_SESSION['connected_with']))
+  {
+    $_SESSION['connected_with'] = script_basename() == 'ws' ? 'pwg_ws' : 'pwg_ui';
+  }
+
+  $login_username = isset($login_context['username']) ? $login_context['username'] : get_login_username($user_id);
+  $auth_origin = isset($login_context['auth_origin']) ? $login_context['auth_origin'] : script_basename();
+  $user_agent = isset($login_context['user_agent']) ? $login_context['user_agent'] : (isset($_SERVER['HTTP_USER_AGENT']) ? strip_tags($_SERVER['HTTP_USER_AGENT']) : null);
+
+  record_login_attempt(
+    $login_username,
+    $user_id,
+    'success',
+    $remember_me,
+    array(
+      'auth_origin' => $auth_origin,
+      'connected_with' => isset($login_context['connected_with']) ? $login_context['connected_with'] : null,
+      'session_idx' => session_id(),
+      'user_agent' => $user_agent,
+    )
+  );
+
   $user['id'] = $_SESSION['pwg_uid'];
   trigger_notify('user_login', $user['id']);
   pwg_activity('user', $user['id'], 'login');
@@ -1133,7 +1280,7 @@ function auto_login()
         {
           $_SESSION['connected_with'] = 'pwg_ui';
         }
-        log_user($cookie[0], true);
+        log_user($cookie[0], true, array('auth_origin' => 'remember_me'));
         trigger_notify('login_success', stripslashes($username));
         return true;
       }
@@ -1262,18 +1409,29 @@ function pwg_login($success, $username, $password, $remember_me)
   global $conf;
 
   $user_found = false;
+  $found_user = null;
+  $candidate_user_id = null;
+  $candidate_username = null;
+  $failure_reason = 'invalid_credentials';
   // retrieving the encrypted password of the login submitted
   $query = '
 SELECT '.$conf['user_fields']['id'].' AS id,
-       '.$conf['user_fields']['password'].' AS password
+       '.$conf['user_fields']['password'].' AS password,
+       '.$conf['user_fields']['username'].' AS username
   FROM '.USERS_TABLE.'
   WHERE '.$conf['user_fields']['username'].' = \''.pwg_db_real_escape_string($username).'\'
 ;';
 
   $row = pwg_db_fetch_assoc(pwg_query($query));
+  if (isset($row['id']))
+  {
+    $candidate_user_id = $row['id'];
+    $candidate_username = stripslashes($row['username']);
+  }
   if (isset($row['id']) and $conf['password_verify']($password, $row['password'], $row['id']))
   {
     $user_found = true;
+    $found_user = $row;
   }
 
   // If we didn't find a matching user name, we search for email address
@@ -1281,19 +1439,26 @@ SELECT '.$conf['user_fields']['id'].' AS id,
   {
     $query = '
   SELECT '.$conf['user_fields']['id'].' AS id,
-         '.$conf['user_fields']['password'].' AS password
+         '.$conf['user_fields']['password'].' AS password,
+         '.$conf['user_fields']['username'].' AS username
     FROM '.USERS_TABLE.'
     WHERE '.$conf['user_fields']['email'].' = \''.pwg_db_real_escape_string($username).'\'
     ;';
 
     $row = pwg_db_fetch_assoc(pwg_query($query));
+    if (isset($row['id']))
+    {
+      $candidate_user_id = $row['id'];
+      $candidate_username = stripslashes($row['username']);
+    }
     if (isset($row['id']) and $conf['password_verify']($password, $row['password'], $row['id']))
     {
       $user_found = true;
+      $found_user = $row;
     }
   }
 
-  if ($user_found)
+  if ($user_found && !empty($found_user['id']))
   {
     // if user status is "guest" then she should not be granted to log in.
     // The user may not exist in the user_infos table, so we consider it's a "normal" user by default
@@ -1303,7 +1468,7 @@ SELECT '.$conf['user_fields']['id'].' AS id,
 SELECT
     *
   FROM '.USER_INFOS_TABLE.'
-  WHERE user_id = '.$row['id'].'
+  WHERE user_id = '.$found_user['id'].'
 ;';
     $result = pwg_query($query);
     while ($user_infos_row = pwg_db_fetch_assoc($result))
@@ -1313,11 +1478,31 @@ SELECT
 
     if ('guest' != $status)
     {
-      log_user($row['id'], $remember_me);
+      log_user($found_user['id'], $remember_me, array(
+        'username' => stripslashes($found_user['username']),
+        'auth_origin' => script_basename() == 'ws' ? 'api' : 'ui_form',
+      ));
       trigger_notify('login_success', stripslashes($username));
       return true;
     }
+
+    $failure_reason = 'guest_status';
   }
+  else if ($candidate_user_id === null)
+  {
+    $failure_reason = 'unknown_user';
+  }
+
+  record_login_attempt(
+    $candidate_username !== null ? $candidate_username : stripslashes($username),
+    $candidate_user_id,
+    'failure',
+    $remember_me,
+    array(
+      'auth_origin' => script_basename() == 'ws' ? 'api' : 'ui_form',
+      'failure_reason' => $failure_reason,
+    )
+  );
   trigger_notify('login_failure', stripslashes($username));
   return false;
 }
@@ -1776,10 +1961,25 @@ SELECT
   // this enables stateless authentication for API calls
   if ($connection_by_header)
   {
+    record_login_attempt(
+      $key['username'],
+      $user['id'],
+      'success',
+      false,
+      array(
+        'auth_origin' => $valid_key,
+        'connected_with' => $valid_key,
+        'session_idx' => null,
+      )
+    );
     return true;
   }
 
-  log_user($user['id'], false);
+  log_user($user['id'], false, array(
+    'auth_origin' => $valid_key,
+    'connected_with' => $_SESSION['connected_with'],
+    'username' => $key['username'],
+  ));
   trigger_notify('login_success', $key['username']);
 
   // to be registered in history table by pwg_log function

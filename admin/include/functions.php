@@ -2782,7 +2782,8 @@ function get_active_menu($menu_page)
     case 'group_list':
     case 'group_perm':
     case 'notification_by_mail':
-    case 'user_activity';
+    case 'user_activity':
+    case 'security_center':
       return 2;
 
     case 'site_manager':
