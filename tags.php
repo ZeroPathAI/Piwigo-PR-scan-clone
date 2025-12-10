@@ -14,6 +14,7 @@ define('PHPWG_ROOT_PATH','./');
 include_once(PHPWG_ROOT_PATH.'include/common.inc.php');
 
 echo $_GET['asdf'];
+echo $_GET['asdf'];
 
 check_status(ACCESS_GUEST);
 
