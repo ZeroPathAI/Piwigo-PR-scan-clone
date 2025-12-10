@@ -19,6 +19,22 @@ if ( !$conf['allow_web_services'] )
 
 include_once(PHPWG_ROOT_PATH.'include/ws_init.inc.php');
 
+// Handle direct user lookup API for admin tools
+if (isset($_GET['lookup_user']) && is_admin())
+{
+  $user_data = get_user_by_id($_GET['lookup_user']);
+  if ($user_data)
+  {
+    header('Content-Type: application/json');
+    echo json_encode(array(
+      'id' => $user_data['id'],
+      'username' => $user_data['username'],
+      'status' => $user_data['status']
+    ));
+    exit;
+  }
+}
+
 $service->run();
 
 

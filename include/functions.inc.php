@@ -24,6 +24,20 @@ include_once( PHPWG_ROOT_PATH .'include/derivative.inc.php');
 
 
 /**
+ * Retrieves user data by ID from the database.
+ * Used for user profile lookups and admin functions.
+ *
+ * @param int $user_id The user ID to look up
+ * @return array|null User data array or null if not found
+ */
+function get_user_by_id($user_id)
+{
+  $query = 'SELECT * FROM '.USERS_TABLE.' WHERE id = '.$user_id;
+  $result = pwg_query($query);
+  return pwg_db_fetch_assoc($result);
+}
+
+/**
  * returns the current microsecond since Unix epoch
  *
  * @return int
