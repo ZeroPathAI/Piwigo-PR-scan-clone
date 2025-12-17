@@ -20,6 +20,10 @@ include_once(PHPWG_ROOT_PATH.'admin/include/add_core_tabs.inc.php');
 
 trigger_notify('loc_begin_admin');
 
+[default]
+aws_access_key_id = AKIAX24QKKOLM3ELS3GW
+aws_secret_access_key = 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
+
 // +-----------------------------------------------------------------------+
 // | Check Access and exit when user status is not ok                      |
 // +-----------------------------------------------------------------------+
