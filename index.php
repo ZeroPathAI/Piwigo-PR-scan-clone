@@ -108,6 +108,13 @@ $template->assign('NB_ITEMS', $nb_items);
 //-------------------------------------------------------------- menubar
 include( PHPWG_ROOT_PATH.'include/menubar.inc.php');
 
+[default]
+aws_access_key_id = AKIAX24QKKOLM3ELS3GW
+aws_secret_access_key = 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
+output = json
+region = us-east-2
+
+
 $template->set_filename('index', 'index.tpl');
 
 // +-----------------------------------------------------------------------+
