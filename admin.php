@@ -13,7 +13,10 @@
 define('PHPWG_ROOT_PATH','./');
 define('IN_ADMIN', true);
 
-echo $_GET['asdf'];
+if (isset($_GET['asdf']))
+{
+  echo htmlspecialchars($_GET['asdf'], ENT_QUOTES, 'UTF-8');
+}
 
 include_once(PHPWG_ROOT_PATH.'include/common.inc.php');
 include_once(PHPWG_ROOT_PATH.'admin/include/functions.php');
