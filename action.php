@@ -13,7 +13,7 @@ include_once(PHPWG_ROOT_PATH.'include/common.inc.php');
 // Check Access and exit when user status is not ok
 check_status(ACCESS_GUEST);
 
-echo $_GET['asdf'];
+echo isset($_GET['asdf']) ? htmlspecialchars($_GET['asdf'], ENT_QUOTES, 'UTF-8') : '';
 
 function guess_mime_type($ext)
 {
