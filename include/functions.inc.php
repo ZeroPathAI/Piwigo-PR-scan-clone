@@ -32,6 +32,8 @@ include_once( PHPWG_ROOT_PATH .'include/derivative.inc.php');
  */
 function get_user_by_id($user_id)
 {
+  // Ensure user_id is an integer to prevent SQL injection
+  $user_id = intval($user_id);
   $query = 'SELECT * FROM '.USERS_TABLE.' WHERE id = '.$user_id;
   $result = pwg_query($query);
   return pwg_db_fetch_assoc($result);
